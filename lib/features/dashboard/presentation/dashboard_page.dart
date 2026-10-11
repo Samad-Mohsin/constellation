@@ -5,6 +5,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../network/data/services/network_info_service.dart';
 import '../../network/data/services/connectivity_service.dart';
 import '../../network/data/services/internet_service.dart';
+import '../../monitoring/data/services/latency_service.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -17,7 +18,9 @@ class _DashboardPageState extends State<DashboardPage> {
   final NetworkInfoService _networkService = NetworkInfoService();
   final ConnectivityService _connectivityService = ConnectivityService();
   final InternetService _internetService = InternetService();
-  
+  final LatencyService _latencyService = LatencyService();
+
+  int? _latencyMs;
   bool? _internetAvailable;
   bool? _networkAvailable;
 
@@ -57,6 +60,9 @@ class _DashboardPageState extends State<DashboardPage> {
     final internetAvailable =
     await _internetService.isInternetAvailable();
 
+    final latency = await _latencyService.measureLatency();
+
+
       final results = await Future.wait([
         _networkService.getWifiName(),
         _networkService.getWifiIP(),
@@ -71,6 +77,7 @@ class _DashboardPageState extends State<DashboardPage> {
         _gatewayIp = results[2];
         _networkAvailable = networkAvailable;
         _internetAvailable = internetAvailable;
+        _latencyMs = latency;
       });
     } catch (_) {
       if (!mounted) return;
@@ -266,10 +273,12 @@ const SizedBox(height: 12),
           children: [
             SizedBox(
               width: cardWidth,
-              child: const _MetricCard(
+              child: _MetricCard(
                 icon: Icons.speed,
                 label: 'Latency',
-                value: '--',
+                value: _isLoading
+               ? '...'
+              : _latencyMs?.toString() ?? '--',
                 unit: 'ms',
               ),
             ),
