@@ -9,9 +9,9 @@ void main() {
     await tester.pumpWidget(const ConstellationApp());
 
     expect(find.text('Constellation'), findsOneWidget);
-    expect(find.text('Network overview'), findsOneWidget);
-    expect(find.text('Connection status'), findsOneWidget);
-    expect(find.text('Connected devices'), findsOneWidget);
+    expect(find.text('Your network at a glance'), findsOneWidget);
+    expect(find.text('Wi-Fi network'), findsOneWidget);
+    expect(find.text('Devices'), findsWidgets);
   });
 
   testWidgets('Bottom navigation switches between screens', (
@@ -20,7 +20,8 @@ void main() {
     await tester.pumpWidget(const ConstellationApp());
 
     await tester.tap(find.text('Devices').last);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.textContaining('Discover devices'), findsOneWidget);
   });

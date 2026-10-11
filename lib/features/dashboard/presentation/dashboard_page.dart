@@ -1,8 +1,92 @@
 
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 
-class DashboardPage extends StatelessWidget {
+import '../../network/data/services/network_info_service.dart';
+
+class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
+
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
+  final NetworkInfoService _networkService = NetworkInfoService();
+
+  String? _wifiName;
+  String? _localIp;
+  String? _gatewayIp;
+
+  bool _isLoading = false;
+  String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshNetworkInfo();
+  }
+
+  Future<void> _refreshNetworkInfo() async {
+    setState(() {
+      _isLoading = true;
+      _message = null;
+    });
+
+    try {
+      final permission = await Permission.locationWhenInUse.request();
+
+      if (!permission.isGranted && mounted) {
+        setState(() {
+          _message =
+              'Location permission was not granted. '
+              'Some Wi-Fi details may be unavailable.';
+        });
+      }
+
+      final results = await Future.wait([
+        _networkService.getWifiName(),
+        _networkService.getWifiIP(),
+        _networkService.getWifiGatewayIP(),
+      ]);
+
+      if (!mounted) return;
+
+      setState(() {
+        _wifiName = _cleanWifiName(results[0]);
+        _localIp = results[1];
+        _gatewayIp = results[2];
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _message = 'Could not retrieve network information.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  String _cleanWifiName(String? name) {
+    if (name == null || name.isEmpty || name == '<unknown ssid>') {
+      return 'Unavailable';
+    }
+
+    return name.replaceAll('"', '');
+  }
+
+  String _displayValue(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Unavailable';
+    }
+
+    return value;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +102,6 @@ class DashboardPage extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // Connection status
         Card(
           child: Padding(
             padding: const EdgeInsets.all(18),
@@ -37,25 +120,24 @@ class DashboardPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 16),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Connection status',
+                      const Text(
+                        'Wi-Fi network',
                         style: TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      SizedBox(height: 5),
+                      const SizedBox(height: 5),
                       Text(
-                        'Not measured',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        _wifiName ?? 'Not checked',
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Text(
-                        'Live connectivity checks are not available yet.',
+                        _isLoading
+                            ? 'Reading network information...'
+                            : 'Information reported by your phone',
                       ),
                     ],
                   ),
@@ -65,6 +147,47 @@ class DashboardPage extends StatelessWidget {
           ),
         ),
 
+        const SizedBox(height: 12),
+
+        Card(
+          child: Column(
+            children: [
+              _NetworkInfoRow(
+                icon: Icons.phone_android,
+                label: 'Phone IP address',
+                value: _displayValue(_localIp),
+              ),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              _NetworkInfoRow(
+                icon: Icons.router_outlined,
+                label: 'Gateway / router IP',
+                value: _displayValue(_gatewayIp),
+              ),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              ListTile(
+                leading: const Icon(Icons.refresh),
+                title: const Text('Refresh network information'),
+                trailing: _isLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.chevron_right),
+                onTap: _isLoading ? null : _refreshNetworkInfo,
+              ),
+            ],
+          ),
+        ),
+
+        if (_message != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _message!,
+            style: TextStyle(color: colors.error),
+          ),
+        ],
+
         const SizedBox(height: 24),
 
         Text(
@@ -73,7 +196,6 @@ class DashboardPage extends StatelessWidget {
         ),
         const SizedBox(height: 12),
 
-        // Metric cards
         Wrap(
           spacing: 12,
           runSpacing: 12,
@@ -119,34 +241,6 @@ class DashboardPage extends StatelessWidget {
 
         const SizedBox(height: 24),
 
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Quick actions',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        OutlinedButton.icon(
-          onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Network discovery will be implemented in a later phase.',
-                ),
-              ),
-            );
-          },
-          icon: const Icon(Icons.radar),
-          label: const Text('Discover devices'),
-        ),
-
-        const SizedBox(height: 24),
-
         Text(
           'Recent activity',
           style: Theme.of(context).textTheme.titleLarge,
@@ -171,6 +265,27 @@ class DashboardPage extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _NetworkInfoRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _NetworkInfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(label),
+      subtitle: SelectableText(value),
     );
   }
 }
@@ -200,20 +315,11 @@ class _MetricCard extends StatelessWidget {
           children: [
             Icon(icon, color: colors.primary, size: 24),
             const SizedBox(height: 14),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
+            Text(label, style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 8),
-            Text(
-              value,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
+            Text(value, style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 4),
-            Text(
-              unit,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            Text(unit, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
       ),
