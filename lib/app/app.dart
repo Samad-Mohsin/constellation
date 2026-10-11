@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'router.dart';
 import 'theme.dart';
 
+import '../features/dashboard/presentation/dashboard_page.dart';
+
 class ConstellationApp extends StatelessWidget {
   const ConstellationApp({super.key});
 
@@ -101,121 +103,6 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-class DashboardPage extends StatelessWidget {
-  const DashboardPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(
-          'Network overview',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Your local network at a glance.',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 20),
-        const _StatusCard(
-          icon: Icons.wifi,
-          title: 'Connection status',
-          value: 'Not measured',
-          subtitle: 'Live monitoring not implemented yet',
-        ),
-        const SizedBox(height: 12),
-        const _StatusCard(
-          icon: Icons.devices,
-          title: 'Connected devices',
-          value: 'Not scanned',
-          subtitle: 'Device discovery not implemented yet',
-        ),
-        const SizedBox(height: 12),
-        const _StatusCard(
-          icon: Icons.speed,
-          title: 'Network latency',
-          value: '-- ms',
-          subtitle: 'No measurement available',
-        ),
-        const SizedBox(height: 24),
-        Text(
-          'Quick access',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Network scanning will be added in a later phase.',
-                ),
-              ),
-            );
-          },
-          icon: const Icon(Icons.search),
-          label: const Text('Scan local network'),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatusCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String value;
-  final String subtitle;
-
-  const _StatusCard({
-    required this.icon,
-    required this.title,
-    required this.value,
-    required this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 30,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    value,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class DevicesPage extends StatelessWidget {
   const DevicesPage({super.key});
