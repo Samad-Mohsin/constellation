@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../network/data/services/network_info_service.dart';
+import '../../network/data/services/connectivity_service.dart';
+import '../../network/data/services/internet_service.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -13,6 +15,11 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   final NetworkInfoService _networkService = NetworkInfoService();
+  final ConnectivityService _connectivityService = ConnectivityService();
+  final InternetService _internetService = InternetService();
+  
+  bool? _internetAvailable;
+  bool? _networkAvailable;
 
   String? _wifiName;
   String? _localIp;
@@ -44,6 +51,12 @@ class _DashboardPageState extends State<DashboardPage> {
         });
       }
 
+      final networkAvailable =
+    await _connectivityService.isConnectedToNetwork();
+
+    final internetAvailable =
+    await _internetService.isInternetAvailable();
+
       final results = await Future.wait([
         _networkService.getWifiName(),
         _networkService.getWifiIP(),
@@ -56,6 +69,8 @@ class _DashboardPageState extends State<DashboardPage> {
         _wifiName = _cleanWifiName(results[0]);
         _localIp = results[1];
         _gatewayIp = results[2];
+        _networkAvailable = networkAvailable;
+        _internetAvailable = internetAvailable;
       });
     } catch (_) {
       if (!mounted) return;
@@ -101,6 +116,55 @@ class _DashboardPageState extends State<DashboardPage> {
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 16),
+
+        
+Card(
+  child: ListTile(
+    leading: Icon(
+      _networkAvailable == true
+          ? Icons.cloud_done_outlined
+          : _networkAvailable == false
+              ? Icons.cloud_off_outlined
+              : Icons.cloud_outlined,
+    ),
+    title: const Text('Connection status'),
+    subtitle: Text(
+      _isLoading && _networkAvailable == null
+          ? 'Checking connection...'
+          : _networkAvailable == true
+              ? 'A network connection is available'
+              : _networkAvailable == false
+                  ? 'No network connection detected'
+                  : 'Not checked',
+    ),
+  ),
+),
+
+
+Card(
+  child: ListTile(
+    leading: Icon(
+      _internetAvailable == true
+          ? Icons.public
+          : _internetAvailable == false
+              ? Icons.public_off
+              : Icons.language,
+    ),
+    title: const Text('Internet access'),
+    subtitle: Text(
+      _isLoading && _internetAvailable == null
+          ? 'Checking internet access...'
+          : _internetAvailable == true
+              ? 'Internet is reachable'
+              : _internetAvailable == false
+                  ? 'Internet could not be reached'
+                  : 'Not checked',
+    ),
+  ),
+),
+
+const SizedBox(height: 12),
+
 
         Card(
           child: Padding(
