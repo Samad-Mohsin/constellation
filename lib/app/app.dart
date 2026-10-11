@@ -6,6 +6,8 @@ import 'theme.dart';
 
 import '../features/dashboard/presentation/dashboard_page.dart';
 
+import '../features/devices/data/services/device_discovery_service.dart';
+
 class ConstellationApp extends StatelessWidget {
   const ConstellationApp({super.key});
 
@@ -104,20 +106,148 @@ class _AppShellState extends State<AppShell> {
 }
 
 
-class DevicesPage extends StatelessWidget {
+
+class DevicesPage extends StatefulWidget {
   const DevicesPage({super.key});
 
   @override
+  State<DevicesPage> createState() => _DevicesPageState();
+}
+
+class _DevicesPageState extends State<DevicesPage> {
+  final DeviceDiscoveryService _discoveryService =
+      DeviceDiscoveryService();
+
+  List<String> _devices = [];
+  bool _isScanning = false;
+  String? _error;
+  bool _hasScanned = false;
+
+  Future<void> _scanNetwork() async {
+    setState(() {
+      _isScanning = true;
+      _error = null;
+      _hasScanned = true;
+    });
+
+    try {
+      final devices = await _discoveryService.discoverDevices();
+
+      if (!mounted) return;
+
+      setState(() {
+        _devices = devices;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _error = 'Could not scan the network. Check your Wi-Fi connection.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isScanning = false;
+        });
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return const _PlaceholderPage(
-      icon: Icons.devices_outlined,
-      title: 'Devices',
-      description:
-          'Discover devices on your local network, '
-          'assign labels, and review device history.',
+    final colors = Theme.of(context).colorScheme;
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          'Local network devices',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Scan your local network for devices that respond to discovery probes.',
+        ),
+        const SizedBox(height: 16),
+
+        FilledButton.icon(
+          onPressed: _isScanning ? null : _scanNetwork,
+          icon: _isScanning
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                  ),
+                )
+              : const Icon(Icons.radar),
+          label: Text(_isScanning ? 'Scanning...' : 'Scan network'),
+        ),
+
+        const SizedBox(height: 20),
+
+        if (_error != null)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                _error!,
+                style: TextStyle(color: colors.error),
+              ),
+            ),
+          ),
+
+        if (!_isScanning && _error == null && _devices.isNotEmpty)
+          Text(
+            '${_devices.length} responsive device(s) found',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+
+        if (!_isScanning &&
+            _error == null &&
+            _hasScanned &&
+            _devices.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'No responsive devices were found. '
+                'Some devices may not respond to discovery probes.',
+              ),
+            ),
+          ),
+
+        if (!_hasScanned)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Tap Scan network to look for devices on your Wi-Fi.',
+              ),
+            ),
+          ),
+
+        const SizedBox(height: 8),
+
+        ..._devices.map(
+          (ip) => Card(
+            child: ListTile(
+              leading: const Icon(Icons.devices_outlined),
+              title: Text('Device'),
+              subtitle: SelectableText(ip),
+              trailing: Icon(
+                Icons.circle,
+                size: 10,
+                color: colors.primary,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
+
 
 class NetworkPage extends StatelessWidget {
   const NetworkPage({super.key});
