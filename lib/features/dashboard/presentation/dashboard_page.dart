@@ -7,6 +7,8 @@ import '../../network/data/services/connectivity_service.dart';
 import '../../network/data/services/internet_service.dart';
 import '../../monitoring/data/services/latency_service.dart';
 
+import '../../network/data/services/speed_test_service.dart';
+
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
 
@@ -19,8 +21,15 @@ class _DashboardPageState extends State<DashboardPage> {
   final ConnectivityService _connectivityService = ConnectivityService();
   final InternetService _internetService = InternetService();
   final LatencyService _latencyService = LatencyService();
+  final SpeedTestService _speedTestService = SpeedTestService();
 
-  int? _latencyMs;
+    double? _downloadMbps;
+    double? _uploadMbps;
+    bool _isTestingSpeed = false;
+    String? _speedTestError;
+    String _speedTestStage = '';
+    double _speedTestProgress = 0;
+      int? _latencyMs;
   bool? _internetAvailable;
   bool? _networkAvailable;
 
@@ -109,6 +118,49 @@ class _DashboardPageState extends State<DashboardPage> {
 
     return value;
   }
+
+  Future<void> _runSpeedTest() async {
+  setState(() {
+    _isTestingSpeed = true;
+    _speedTestError = null;
+    _speedTestStage = 'Preparing test...';
+    _speedTestProgress = 0;
+  });
+
+  try {
+    final result = await _speedTestService.runTest(
+      onProgress: (stage, progress) {
+        if (!mounted) return;
+
+        setState(() {
+          _speedTestStage =
+              stage == 'download' ? 'Testing download...' : 'Testing upload...';
+          _speedTestProgress = progress;
+        });
+      },
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _downloadMbps = result.downloadMbps;
+      _uploadMbps = result.uploadMbps;
+    });
+  } catch (e) {
+    if (!mounted) return;
+
+    setState(() {
+      _speedTestError =
+          'Speed test failed. Check your internet connection and try again.';
+    });
+  } finally {
+    if (mounted) {
+      setState(() {
+        _isTestingSpeed = false;
+      });
+    }
+  }
+}
 
   @override
   Widget build(BuildContext context) {
@@ -282,24 +334,30 @@ const SizedBox(height: 12),
                 unit: 'ms',
               ),
             ),
+            
             SizedBox(
               width: cardWidth,
-              child: const _MetricCard(
+              child: _MetricCard(
                 icon: Icons.download,
                 label: 'Download',
-                value: '--',
+                value: _isTestingSpeed
+                    ? '...'
+                    : _downloadMbps?.toStringAsFixed(1) ?? '--',
                 unit: 'Mbps',
               ),
             ),
             SizedBox(
               width: cardWidth,
-              child: const _MetricCard(
+              child: _MetricCard(
                 icon: Icons.upload,
                 label: 'Upload',
-                value: '--',
+                value: _isTestingSpeed
+                    ? '...'
+                    : _uploadMbps?.toStringAsFixed(1) ?? '--',
                 unit: 'Mbps',
               ),
             ),
+
             SizedBox(
               width: cardWidth,
               child: const _MetricCard(
@@ -311,6 +369,35 @@ const SizedBox(height: 12),
             ),
           ],
         ),
+        
+        const SizedBox(height: 16),
+
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: _isTestingSpeed ? null : _runSpeedTest,
+            icon: const Icon(Icons.speed),
+            label: Text(
+              _isTestingSpeed ? _speedTestStage : 'Test Internet Speed',
+            ),
+          ),
+        ),
+
+        if (_isTestingSpeed) ...[
+          const SizedBox(height: 12),
+          LinearProgressIndicator(value: _speedTestProgress),
+        ],
+
+        if (_speedTestError != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _speedTestError!,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.error,
+            ),
+          ),
+        ],
+
 
         const SizedBox(height: 24),
 
