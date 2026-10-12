@@ -105,8 +105,6 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-
-
 class DevicesPage extends StatefulWidget {
   const DevicesPage({super.key});
 
@@ -128,6 +126,7 @@ class _DevicesPageState extends State<DevicesPage> {
       _isScanning = true;
       _error = null;
       _hasScanned = true;
+      _devices = [];
     });
 
     try {
@@ -142,7 +141,8 @@ class _DevicesPageState extends State<DevicesPage> {
       if (!mounted) return;
 
       setState(() {
-        _error = 'Could not scan the network. Check your Wi-Fi connection.';
+        _error =
+            'Could not scan the network. Check your Wi-Fi connection.';
       });
     } finally {
       if (mounted) {
@@ -169,7 +169,6 @@ class _DevicesPageState extends State<DevicesPage> {
           'Scan your local network for devices that respond to discovery probes.',
         ),
         const SizedBox(height: 16),
-
         FilledButton.icon(
           onPressed: _isScanning ? null : _scanNetwork,
           icon: _isScanning
@@ -181,11 +180,11 @@ class _DevicesPageState extends State<DevicesPage> {
                   ),
                 )
               : const Icon(Icons.radar),
-          label: Text(_isScanning ? 'Scanning...' : 'Scan network'),
+          label: Text(
+            _isScanning ? 'Scanning...' : 'Scan network',
+          ),
         ),
-
         const SizedBox(height: 20),
-
         if (_error != null)
           Card(
             child: Padding(
@@ -196,13 +195,11 @@ class _DevicesPageState extends State<DevicesPage> {
               ),
             ),
           ),
-
         if (!_isScanning && _error == null && _devices.isNotEmpty)
           Text(
             '${_devices.length} responsive device(s) found',
             style: Theme.of(context).textTheme.titleMedium,
           ),
-
         if (!_isScanning &&
             _error == null &&
             _hasScanned &&
@@ -216,7 +213,6 @@ class _DevicesPageState extends State<DevicesPage> {
               ),
             ),
           ),
-
         if (!_hasScanned)
           const Card(
             child: Padding(
@@ -226,14 +222,12 @@ class _DevicesPageState extends State<DevicesPage> {
               ),
             ),
           ),
-
         const SizedBox(height: 8),
-
         ..._devices.map(
           (ip) => Card(
             child: ListTile(
               leading: const Icon(Icons.devices_outlined),
-              title: Text('Device'),
+              title: const Text('Device'),
               subtitle: SelectableText(ip),
               trailing: Icon(
                 Icons.circle,

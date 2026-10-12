@@ -1,7 +1,9 @@
 
-import 'package:network_discovery/network_discovery.dart';
+import 'dart:async';
+import 'dart:isolate';
 
 import '../../../network/data/services/network_info_service.dart';
+import 'device_scan_worker.dart';
 
 class DeviceDiscoveryService {
   final NetworkInfoService _networkInfoService = NetworkInfoService();
@@ -16,20 +18,50 @@ class DeviceDiscoveryService {
     final lastDot = localIp.lastIndexOf('.');
     final subnet = localIp.substring(0, lastDot);
 
-    final Set<String> discoveredIps = {};
+    final receivePort = ReceivePort();
+    Isolate? worker;
+    SendPort? workerSendPort;
 
-    final stream = NetworkDiscovery.discoverAllPingableDevices(
-      subnet,
-    );
+    final completer = Completer<List<String>>();
 
-    await for (final host in stream) {
-      if (host.isActive) {
-        discoveredIps.add(host.ip);
+    receivePort.listen((message) {
+      if (message is SendPort) {
+        workerSendPort = message;
+        workerSendPort!.send({
+          'subnet': subnet,
+          'localIp': localIp,
+        });
+        return;
       }
+
+      if (message is Map && message['type'] == 'done') {
+        final devices = List<String>.from(message['devices'] as List);
+        if (!completer.isCompleted) completer.complete(devices);
+        receivePort.close();
+        worker?.kill(priority: Isolate.immediate);
+      } else if (message is Map && message['type'] == 'error') {
+        if (!completer.isCompleted) {
+          completer.completeError(
+            Exception(message['message'] ?? 'Network scan failed.'),
+          );
+        }
+        receivePort.close();
+        worker?.kill(priority: Isolate.immediate);
+      }
+    });
+
+    try {
+      worker = await Isolate.spawn<SendPort>(
+        deviceScanWorker,
+        receivePort.sendPort,
+        debugName: 'ConstellationDeviceScanner',
+      );
+
+      return await completer.future;
+    } catch (_) {
+      receivePort.close();
+      worker?.kill(priority: Isolate.immediate);
+      rethrow;
     }
-
-    final devices = discoveredIps.toList()..sort();
-
-    return devices;
   }
 }
