@@ -14,45 +14,59 @@ void deviceScanWorker(SendPort mainSendPort) async {
 
     final subnet = message['subnet'] as String;
     final localIp = message['localIp'] as String;
+    final maxConcurrentPings =
+        (message['concurrency'] as int?) ?? 254;
 
-    const maxConcurrentPings = 254;
     const timeout = Duration(seconds: 1);
 
     var completed = 0;
-    final total = 254;
-    final devices = <String>[];
+    const total = 254;
+    final devices = <String>{};
 
     try {
       for (var start = 1; start <= 254; start += maxConcurrentPings) {
-        final end = (start + maxConcurrentPings - 1).clamp(1, 254);
+        final end =
+            (start + maxConcurrentPings - 1).clamp(1, 254);
         final batch = <Future<void>>[];
 
         for (var hostId = start; hostId <= end; hostId++) {
           final ip = '$subnet.$hostId';
+
           if (ip == localIp) {
             completed++;
+            mainSendPort.send({
+              'type': 'progress',
+              'completed': completed,
+              'total': total,
+            });
             continue;
           }
 
-          batch.add(_pingHost(ip, timeout).then((active) {
-            if (active) devices.add(ip);
+          batch.add(_pingHost(ip, timeout).then((isActive) {
+            if (isActive) {
+              devices.add(ip);
+              mainSendPort.send({
+                'type': 'device',
+                'ip': ip,
+              });
+            }
+
             completed++;
+            mainSendPort.send({
+              'type': 'progress',
+              'completed': completed,
+              'total': total,
+            });
           }));
         }
 
         await Future.wait(batch);
-
-        mainSendPort.send({
-          'type': 'progress',
-          'completed': completed,
-          'total': total,
-        });
       }
 
-      devices.sort();
+      final result = devices.toList()..sort();
       mainSendPort.send({
         'type': 'done',
-        'devices': devices,
+        'devices': result,
       });
     } catch (error) {
       mainSendPort.send({

@@ -8,7 +8,11 @@ import 'device_scan_worker.dart';
 class DeviceDiscoveryService {
   final NetworkInfoService _networkInfoService = NetworkInfoService();
 
-  Future<List<String>> discoverDevices() async {
+  Future<List<String>> discoverDevices({
+    int concurrency = 254,
+    void Function(int completed, int total)? onProgress,
+    void Function(String ip)? onDevice,
+  }) async {
     final localIp = await _networkInfoService.getWifiIP();
 
     if (localIp == null || !localIp.contains('.')) {
@@ -18,35 +22,55 @@ class DeviceDiscoveryService {
     final lastDot = localIp.lastIndexOf('.');
     final subnet = localIp.substring(0, lastDot);
 
+    onDevice?.call(localIp);
+    
     final receivePort = ReceivePort();
-    Isolate? worker;
-    SendPort? workerSendPort;
-
     final completer = Completer<List<String>>();
+    Isolate? worker;
 
     receivePort.listen((message) {
       if (message is SendPort) {
-        workerSendPort = message;
-        workerSendPort!.send({
+        message.send({
           'subnet': subnet,
           'localIp': localIp,
+          'concurrency': concurrency.clamp(1, 254),
         });
         return;
       }
 
-      if (message is Map && message['type'] == 'done') {
-        final devices = List<String>.from(message['devices'] as List);
-        if (!completer.isCompleted) completer.complete(devices);
-        receivePort.close();
-        worker?.kill(priority: Isolate.immediate);
-      } else if (message is Map && message['type'] == 'error') {
-        if (!completer.isCompleted) {
-          completer.completeError(
-            Exception(message['message'] ?? 'Network scan failed.'),
+      if (message is! Map) return;
+
+      switch (message['type']) {
+        case 'progress':
+          onProgress?.call(
+            message['completed'] as int,
+            message['total'] as int,
           );
-        }
-        receivePort.close();
-        worker?.kill(priority: Isolate.immediate);
+          break;
+
+        case 'device':
+          onDevice?.call(message['ip'] as String);
+          break;
+
+        case 'done':
+          if (!completer.isCompleted) {
+            completer.complete(
+              List<String>.from(message['devices'] as List),
+            );
+          }
+          receivePort.close();
+          worker?.kill(priority: Isolate.immediate);
+          break;
+
+        case 'error':
+          if (!completer.isCompleted) {
+            completer.completeError(
+              Exception(message['message'] ?? 'Network scan failed.'),
+            );
+          }
+          receivePort.close();
+          worker?.kill(priority: Isolate.immediate);
+          break;
       }
     });
 

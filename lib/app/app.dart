@@ -120,6 +120,8 @@ class _DevicesPageState extends State<DevicesPage> {
   bool _isScanning = false;
   String? _error;
   bool _hasScanned = false;
+  int _completed = 0;
+  int _total = 254;
 
   Future<void> _scanNetwork() async {
     setState(() {
@@ -127,15 +129,38 @@ class _DevicesPageState extends State<DevicesPage> {
       _error = null;
       _hasScanned = true;
       _devices = [];
+      _completed = 0;
+      _total = 254;
     });
 
     try {
-      final devices = await _discoveryService.discoverDevices();
+      final devices = await _discoveryService.discoverDevices(
+        concurrency: 254,
+        onProgress: (completed, total) {
+          if (!mounted) return;
+
+          setState(() {
+            _completed = completed;
+            _total = total;
+          });
+        },
+        onDevice: (ip) {
+          if (!mounted) return;
+
+          setState(() {
+            if (!_devices.contains(ip)) {
+              _devices.add(ip);
+              _devices.sort();
+            }
+          });
+        },
+      );
 
       if (!mounted) return;
 
       setState(() {
-        _devices = devices;
+        _devices = {..._devices, ...devices}.toList()..sort();
+        _completed = _total;
       });
     } catch (e) {
       if (!mounted) return;
@@ -156,6 +181,9 @@ class _DevicesPageState extends State<DevicesPage> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final progress = _total == 0
+        ? 0.0
+        : (_completed / _total).clamp(0.0, 1.0);
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -184,6 +212,20 @@ class _DevicesPageState extends State<DevicesPage> {
             _isScanning ? 'Scanning...' : 'Scan network',
           ),
         ),
+        if (_isScanning) ...[
+          const SizedBox(height: 20),
+          LinearProgressIndicator(value: progress),
+          const SizedBox(height: 8),
+          Text(
+            'Checking $_completed of $_total addresses '
+            '(${(progress * 100).round()}%)',
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${_devices.length} responsive device(s) found so far',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ],
         const SizedBox(height: 20),
         if (_error != null)
           Card(
