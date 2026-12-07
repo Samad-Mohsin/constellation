@@ -162,34 +162,12 @@ class _DevicesPageState extends State<DevicesPage> {
   }
 
   Future<void> _rename(String ip) async {
-    final controller = TextEditingController(text: _settings(ip).label ?? '');
     final value = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Rename device'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 32,
-          decoration: const InputDecoration(
-            labelText: 'Device name',
-            hintText: 'e.g. My Laptop',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (_) => _RenameDeviceDialog(
+        initialName: _settings(ip).label ?? '',
       ),
     );
-    controller.dispose();
     if (value == null || !mounted) return;
     await _updateSettings(ip, label: value);
   }
@@ -205,7 +183,7 @@ class _DevicesPageState extends State<DevicesPage> {
     });
     try {
       final devices = await _discoveryService.discoverDevices(
-        concurrency: 254,
+        concurrency: 32,
         onProgress: (completed, total) {
           if (mounted)
             setState(() {
@@ -228,11 +206,12 @@ class _DevicesPageState extends State<DevicesPage> {
         _devices = {..._devices, ...devices}.toList()..sort();
         _completed = _total;
       });
-    } catch (_) {
-      if (mounted)
+    } catch (error) {
+      if (mounted) {
         setState(() {
-          _error = 'Could not scan the network. Check your Wi-Fi connection.';
+          _error = error.toString().replaceFirst('Exception: ', '');
         });
+      }
     } finally {
       if (mounted) setState(() => _isScanning = false);
     }
@@ -255,7 +234,7 @@ class _DevicesPageState extends State<DevicesPage> {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Scan your local network for devices that respond to discovery probes.',
+          'Scan the Wi-Fi network your phone is connected to. Your laptop must be on the same Wi-Fi network and allow ping replies to be discovered.',
         ),
         const SizedBox(height: 16),
         FilledButton.icon(
@@ -368,6 +347,57 @@ class _DevicesPageState extends State<DevicesPage> {
             ),
           );
         }),
+      ],
+    );
+  }
+}
+
+class _RenameDeviceDialog extends StatefulWidget {
+  final String initialName;
+
+  const _RenameDeviceDialog({required this.initialName});
+
+  @override
+  State<_RenameDeviceDialog> createState() => _RenameDeviceDialogState();
+}
+
+class _RenameDeviceDialogState extends State<_RenameDeviceDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Rename device'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 32,
+        decoration: const InputDecoration(
+          labelText: 'Device name',
+          hintText: 'e.g. My Laptop',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: const Text('Save'),
+        ),
       ],
     );
   }

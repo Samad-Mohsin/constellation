@@ -43,7 +43,14 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   void initState() {
     super.initState();
-    _refreshNetworkInfo();
+
+    // Wait until the first frame is mounted before requesting Android
+    // permissions or calling platform plugins.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _refreshNetworkInfo();
+      }
+    });
   }
 
   Future<void> _refreshNetworkInfo() async {

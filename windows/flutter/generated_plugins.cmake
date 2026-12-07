@@ -4,7 +4,6 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   connectivity_plus
-  flutter_local_device_discovery_windows
   permission_handler_windows
 )
 
