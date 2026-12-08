@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'router.dart';
 import 'theme.dart';
@@ -172,6 +173,18 @@ class _DevicesPageState extends State<DevicesPage> {
     await _updateSettings(ip, label: value);
   }
 
+  Future<void> _copyIp(String ip) async {
+    await Clipboard.setData(ClipboardData(text: ip));
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('IP address copied to clipboard'),
+      ),
+    );
+  }
+
   Future<void> _scanNetwork() async {
     setState(() {
       _isScanning = true;
@@ -322,7 +335,19 @@ class _DevicesPageState extends State<DevicesPage> {
             child: ListTile(
               leading: const Icon(Icons.devices_outlined),
               title: Text(label == null || label.isEmpty ? 'Device' : label),
-              subtitle: SelectableText(ip),
+              subtitle: Row(
+                children: [
+                  Expanded(
+                    child: SelectableText(ip),
+                  ),
+                  IconButton(
+                    tooltip: 'Copy IP address',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.copy, size: 18),
+                    onPressed: () => _copyIp(ip),
+                  ),
+                ],
+              ),
               trailing: Wrap(
                 spacing: 0,
                 children: [
